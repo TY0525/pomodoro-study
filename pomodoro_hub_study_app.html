@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>暖木書房｜讀書番茄鐘與專注主頁</title>
+  <!-- 引入獨立的 CSS 樣式檔（請確保 index.html 與 style.css 放在同一個資料夾） -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部導覽 -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">🍅</div>
+        <div>
+          <h1>暖木書房｜讀書番茄鐘</h1>
+          <p>支援上傳本機音樂、自訂專注時長、多表情心情月曆與進度重製</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="主要頁面切換">
+        <button id="tab-hub" class="nav-btn active" onclick="switchView('hub')">🏠 主頁總覽</button>
+        <button id="tab-focus" class="nav-btn" onclick="switchView('focus')">⏱️ 專注頁面</button>
+      </nav>
+    </header>
+
+    <!-- ==================== 主頁（HUB） ==================== -->
+    <main id="view-hub" class="view active">
+      <section class="hero-banner">
+        <div class="card hero-main">
+          <div>
+            <div class="badge-row">
+              <span class="pill">學習空間主頁</span>
+              <span id="save-indicator" class="save-status">● 進度與上傳音樂已自動儲存</span>
+            </div>
+            <h2>打造專屬於你的讀書節奏</h2>
+            <p>先在主頁上傳音樂或建立歌單、在月曆打卡心情、新增代辦清單，再到專注頁自訂計時長度開始讀書。</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary" onclick="switchView('focus')">▶ 前往專注頁面</button>
+            <button class="btn" onclick="document.getElementById('playlist-section').scrollIntoView({behavior:'smooth'})">🎵 編輯與上傳歌單</button>
+            <button class="btn" onclick="document.getElementById('mood-section').scrollIntoView({behavior:'smooth'})">📅 心情月曆</button>
+            <button class="btn btn-danger" onclick="resetAllProgress()" title="清除所有本機資料與上傳音樂">🗑️ 清空全部資料</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">📊 學習進度摘要</h3>
+            <span id="today-date-label" class="pill"></span>
+          </div>
+          <div class="stats-row">
+            <div class="stat-box">
+              <div id="stat-pomodoros" class="stat-num">0</div>
+              <div class="stat-label">完成番茄</div>
+            </div>
+            <div class="stat-box">
+              <div id="stat-todos" class="stat-num">0/0</div>
+              <div class="stat-label">待辦完成</div>
+            </div>
+            <div class="stat-box">
+              <div id="stat-moods" class="stat-num">0</div>
+              <div class="stat-label">打卡天數</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="hub-grid">
+        <!-- 1. 自訂歌單＋上傳本機音樂區 -->
+        <div id="playlist-section" class="card">
+          <div class="card-header">
+            <h3 class="card-title">🎵 自訂歌單（可上傳自己的音樂）</h3>
+            <span id="playlist-count" class="pill">0 首</span>
+          </div>
+
+          <div class="sub-box">
+            <span class="sub-box-label">📂 方式 A：上傳電腦或手機裡的音樂檔（支援多選 MP3 / WAV / M4A / OGG）</span>
+            <div class="form-row no-mb">
+              <input id="audio-upload-input" type="file" accept="audio/*" multiple onchange="handleAudioFilesUpload(event)" />
+            </div>
+          </div>
+
+          <form class="sub-box" onsubmit="saveTrack(event)">
+            <span class="sub-box-label" id="track-form-title">🎹 方式 B：新增內建音景曲目（或編輯下方曲目名稱與備註）</span>
+            <input type="hidden" id="editing-track-id" />
+            <div class="form-row">
+              <input id="track-title" type="text" placeholder="曲目名稱（例如：深夜讀書鋼琴曲）" required />
+              <select id="track-vibe">
+                <option value="rain">🌧️ 雨聲白噪音</option>
+                <option value="lofi">🎹 溫暖 Lo-Fi 琴音</option>
+                <option value="forest">🍃 森林微風音景</option>
+                <option value="chime">🕰️ 柔和木質節拍</option>
+              </select>
+            </div>
+            <div class="form-row no-mb">
+              <input id="track-note" type="text" placeholder="備註或氛圍描述（選填）" />
+              <button id="track-submit-btn" type="submit" class="btn btn-primary btn-sm">＋ 新增音景曲目</button>
+              <button id="track-cancel-btn" type="button" class="btn btn-sm hidden" onclick="resetTrackForm()">取消</button>
+            </div>
+          </form>
+
+          <div id="hub-track-list" class="track-list"></div>
+        </div>
+
+        <!-- 2. 心情打卡＋月曆區 -->
+        <div id="mood-section" class="card">
+          <div class="card-header">
+            <h3 class="card-title">📅 心情打卡月曆</h3>
+            <span class="pill">點日期可查看或補打卡</span>
+          </div>
+
+          <div class="calendar-box">
+            <div class="calendar-top">
+              <button type="button" class="btn btn-sm" onclick="changeCalendarMonth(-1)">‹ 上個月</button>
+              <div id="calendar-month-label" class="calendar-month-title"></div>
+              <button type="button" class="btn btn-sm" onclick="changeCalendarMonth(1)">下個月 ›</button>
+            </div>
+            <div class="calendar-weekdays">
+              <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+            </div>
+            <div id="calendar-days" class="calendar-days"></div>
+          </div>
+
+          <div id="selected-day-detail" class="selected-day-detail"></div>
+
+          <div class="sub-box">
+            <span class="sub-box-label">1. 點選心情表情，或直接在下方輸入自訂表情與心情</span>
+            <div id="mood-picker" class="mood-picker">
+              <button type="button" class="mood-chip selected" data-emoji="😄" data-label="充滿動力">😄 充滿動力</button>
+              <button type="button" class="mood-chip" data-emoji="😌" data-label="平靜專注">😌 平靜專注</button>
+              <button type="button" class="mood-chip" data-emoji="🥳" data-label="超有成就感">🥳 超有成就感</button>
+              <button type="button" class="mood-chip" data-emoji="🔥" data-label="火力全開">🔥 火力全開</button>
+              <button type="button" class="mood-chip" data-emoji="🤔" data-label="還在暖機">🤔 還在暖機</button>
+              <button type="button" class="mood-chip" data-emoji="🥱" data-label="有點想睡">🥱 有點想睡</button>
+              <button type="button" class="mood-chip" data-emoji="😰" data-label="壓力山大">😰 壓力山大</button>
+              <button type="button" class="mood-chip" data-emoji="😢" data-label="有點低落">😢 有點低落</button>
+              <button type="button" class="mood-chip" data-emoji="😤" data-label="煩躁卡關">😤 煩躁卡關</button>
+              <button type="button" class="mood-chip" data-emoji="🥰" data-label="心情超好">🥰 心情超好</button>
+              <button type="button" class="mood-chip" data-emoji="🤯" data-label="腦袋過載">🤯 腦袋過載</button>
+              <button type="button" class="mood-chip" data-emoji="🌈" data-label="期待放假">🌈 期待放假</button>
+            </div>
+
+            <div class="custom-mood-row">
+              <input id="mood-custom-emoji" type="text" maxlength="4" value="😄" placeholder="表情" aria-label="自訂表情符號" />
+              <input id="mood-custom-label" type="text" value="充滿動力" placeholder="自己輸入心情（例如：微醺讀書中、考前衝刺）" aria-label="自訂心情名稱" />
+            </div>
+
+            <div class="form-row no-mb">
+              <input id="mood-date" type="date" aria-label="打卡日期" />
+              <input id="mood-note" type="text" placeholder="寫一句這天的心情筆記（選填）" />
+              <button type="button" class="btn btn-sage btn-sm" onclick="addMoodCheckin()">儲存打卡</button>
+            </div>
+          </div>
+
+          <div id="mood-history" class="mood-history"></div>
+        </div>
+
+        <!-- 3. 代辦清單區（初始為空） -->
+        <div class="card full-span">
+          <div class="card-header">
+            <h3 class="card-title">✅ 代辦清單（初始空白・可設為專注目標）</h3>
+            <span id="active-goal-badge" class="pill">目前目標：尚未指定</span>
+          </div>
+
+          <div class="form-row">
+            <input id="todo-input" type="text" placeholder="目前清單是空的，輸入第一項代辦事項吧（例如：寫完第 3 章習題）" onkeydown="if(event.key==='Enter') addTodo()" />
+            <button type="button" class="btn btn-primary btn-sm" onclick="addTodo()">＋ 加入代辦</button>
+          </div>
+
+          <div id="hub-todo-list" class="todo-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== 專注頁（FOCUS） ==================== -->
+    <section id="view-focus" class="view">
+      <div class="focus-layout">
+        <!-- 左側：番茄鐘計時器（可自訂專注/休息分鐘數） -->
+        <div class="card timer-card">
+          <div class="focus-topbar">
+            <button class="btn btn-sm" onclick="switchView('hub')">← 回主頁編輯 / 月曆打卡 / 代辦</button>
+            <span id="focus-session-tag" class="pill">已完成 0 輪專注</span>
+          </div>
+
+          <div class="mode-switch">
+            <button id="mode-focus" class="mode-btn active" onclick="setTimerMode('focus')">專注</button>
+            <button id="mode-short" class="mode-btn" onclick="setTimerMode('short')">休息</button>
+          </div>
+
+          <!-- 自訂分鐘數調整區 -->
+          <div class="duration-customizer">
+            <div class="duration-input-group">
+              <label for="custom-minutes-input">自訂目前模式時長（分鐘）：</label>
+              <input id="custom-minutes-input" type="number" min="1" max="180" value="25" />
+              <button type="button" class="btn btn-sm btn-primary" onclick="applyCustomMinutes()">套用時間</button>
+            </div>
+            <div class="quick-presets">
+              <span>快捷：</span>
+              <button type="button" class="preset-chip" onclick="setQuickMinutes(15)">15 分</button>
+              <button type="button" class="preset-chip" onclick="setQuickMinutes(25)">30 分</button>
+              <button type="button" class="preset-chip" onclick="setQuickMinutes(45)">45 分</button>
+              <button type="button" class="preset-chip" onclick="setQuickMinutes(60)">60 分</button>
+            </div>
+          </div>
+
+          <div class="ring-wrap">
+            <svg viewBox="0 0 220 220">
+              <circle class="ring-bg" cx="110" cy="110" r="96"></circle>
+              <circle id="ring-progress" class="ring-progress" cx="110" cy="110" r="96"></circle>
+            </svg>
+            <div class="ring-center">
+              <div id="time-display" class="time-display">25:00</div>
+              <div id="phase-label" class="phase-label">專注模式</div>
+            </div>
+          </div>
+
+          <div id="focus-goal-display" class="focus-goal-box">
+            🎯 目前專注目標：<strong>尚未指定任務</strong>（可在主頁新增代辦並點選「設為目標」）
+          </div>
+
+          <div class="controls-row">
+            <button id="start-pause-btn" class="btn btn-primary" onclick="toggleTimer()">▶ 開始專注</button>
+            <button class="btn" onclick="resetTimer()">↺ 重設</button>
+          </div>
+        </div>
+
+        <!-- 右側：專注頁自訂歌單選擇與播放 -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">
+              🎧 專注歌單選擇
+              <span id="eq-bars" class="eq-bars">
+                <span></span><span></span><span></span><span></span>
+              </span>
+            </h3>
+            <button class="btn btn-sm" onclick="switchView('hub'); document.getElementById('playlist-section').scrollIntoView({behavior:'smooth'})">✎ 去主頁上傳 / 編輯</button>
+          </div>
+
+          <p class="item-sub playlist-hint">
+            支援播放你上傳的 MP3/WAV 音檔與自訂內建音景（自動循環播放陪伴專注）。
+          </p>
+
+          <div id="focus-track-list" class="track-list"></div>
+
+          <audio id="uploaded-audio-player" loop class="hidden"></audio>
+
+          <div class="player-bar">
+            <div class="player-bar-top">
+              <div class="player-info">
+                <div class="item-sub">目前播放</div>
+                <div id="now-playing-label" class="item-title">尚未選擇曲目</div>
+              </div>
+              <button id="audio-toggle-btn" class="btn btn-sm btn-primary" onclick="toggleAudioPlayback()">播放音樂</button>
+            </div>
+            <div class="volume-row">
+              <span>🔊 音量</span>
+              <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.7" oninput="changeAudioVolume(this.value)" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== 完成鼓勵小卡彈窗 ==================== -->
+  <div id="encourage-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
+    <div class="modal-card">
+      <span class="pill">🎉 專注完成・能量補給卡</span>
+      <h2 id="modal-heading" class="modal-title">你又穩穩往前走了一步！</h2>
+      <p id="encourage-quote" class="encourage-quote">「不用一次跑完一整座山，專注把眼前這一步走好就很棒了。」</p>
+      <div id="encourage-meta" class="encourage-meta"></div>
+      <div class="modal-actions">
+        <button class="btn btn-sm" onclick="shuffleEncourageQuote()">🎲 再抽一句鼓勵</button>
+        <button class="btn btn-primary btn-sm" onclick="closeEncourageModal()">收下卡片並繼續</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 狀態與本機儲存（localStorage + IndexedDB 存上傳音檔） ====================
+    const STORAGE_KEY = 'warm_wood_pomodoro_custom_v4';
+    const IDB_NAME = 'WarmWoodAudioDB';
+    const IDB_STORE = 'uploadedTracks';
+
+    const ENCOURAGE_QUOTES = [
+      '「不用一次跑完一整座山，專注把眼前這一步走好就很棒了。」',
+      '「願意坐下來開始，就已經贏過猶豫的自己很多了。」',
+      '「每一段專注的時間，都在替未來的你累積底氣。」',
+      '「累了就喝口水、伸個懶腰，休息也是學習的一部分。」',
+      '「進度不管快或慢，只要方向對了，就值得給自己一個掌聲。」'
+    ];
+
+    const DEFAULT_DURATIONS = {
+      focus: 25,
+      short: 5,
+      long: 15
+    };
+
+    const VIBE_LABELS = {
+      rain: '🌧️ 雨聲白噪音',
+      lofi: '🎹 溫暖 Lo-Fi 琴音',
+      forest: '🍃 森林微風音景',
+      chime: '🕰️ 柔和木質節拍',
+      uploaded: '💿 自訂上傳音樂'
+    };
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function createEmptyState() {
+      return {
+        tracks: [],
+        selectedTrackId: null,
+        todos: [],
+        activeGoalId: null,
+        moods: [],
+        completedPomodoros: 0,
+        durations: { ...DEFAULT_DURATIONS }, // 可自訂分鐘數
+        timerMode: 'focus',
+        remainingSec: DEFAULT_DURATIONS.focus * 60,
+        volume: 0.7
+      };
+    }
+
+    let state = loadState();
+    let selectedCalendarDate = getTodayISO();
+
+    const initialDateObj = new Date();
+    let calYear = initialDateObj.getFullYear();
+    let calMonth = initialDateObj.getMonth();
+
+    let timerMode = state.timerMode || 'focus';
+    let remainingSec = typeof state.remainingSec === 'number'
+      ? state.remainingSec
+      : (state.durations[timerMode] || 25) * 60;
+    let timerInterval = null;
+    let isRunning = false;
+
+    // 音訊控制狀態
+    let audioCtx = null;
+    let isPlayingAudio = false;
+    let ambientTimer = null;
+    let currentObjectUrl = null;
+    const uploadedAudioEl = document.getElementById('uploaded-audio-player');
+
+    // ==================== IndexedDB 操作（持久保存上傳的音樂檔） ====================
+    function openAudioDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveAudioBlobToIDB(id, blob) {
+      const db = await openAudioDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put({ id, blob });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getAudioBlobFromIDB(id) {
+      const db = await openAudioDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(id);
+        req.onsuccess = () => resolve(req.result ? req.result.blob : null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function deleteAudioBlobFromIDB(id) {
+      const db = await openAudioDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function clearAllAudioBlobsFromIDB() {
+      const db = await openAudioDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    // ==================== localStorage 狀態讀寫 ====================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const base = createEmptyState();
+          const durations = {
+            focus: Math.max(1, Math.min(180, Number(parsed.durations?.focus) || DEFAULT_DURATIONS.focus)),
+            short: Math.max(1, Math.min(180, Number(parsed.durations?.short) || DEFAULT_DURATIONS.short)),
+            long: Math.max(1, Math.min(180, Number(parsed.durations?.long) || DEFAULT_DURATIONS.long))
+          };
+          const mode = durations[parsed.timerMode] ? parsed.timerMode : 'focus';
+          return {
+            tracks: Array.isArray(parsed.tracks) ? parsed.tracks : base.tracks,
+            selectedTrackId: parsed.selectedTrackId || null,
+            todos: Array.isArray(parsed.todos) ? parsed.todos : base.todos,
+            activeGoalId: parsed.activeGoalId || null,
+            moods: Array.isArray(parsed.moods) ? parsed.moods : base.moods,
+            completedPomodoros: Number(parsed.completedPomodoros) || 0,
+            durations,
+            timerMode: mode,
+            remainingSec: typeof parsed.remainingSec === 'number' && parsed.remainingSec > 0
+              ? parsed.remainingSec
+              : durations[mode] * 60,
+            volume: typeof parsed.volume === 'number' ? parsed.volume : 0.7
+          };
+        }
+      } catch (e) {
+        console.warn('讀取本機進度失敗：', e);
+      }
+      return createEmptyState();
+    }
+
+    function saveState() {
+      state.timerMode = timerMode;
+      state.remainingSec = remainingSec;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderStats();
+    }
+
+    // 僅重製學習進度（保留歌單與月曆心情）
+    function resetStudyProgressOnly() {
+      if (!confirm('要重製學習進度嗎？（會將已完成番茄歸零、所有待辦恢復成未完成，並重設計時器；歌單與心情月曆會保留）')) return;
+      pauseTimer();
+      state.completedPomodoros = 0;
+      state.todos = state.todos.map(t => ({ ...t, done: false }));
+      remainingSec = getModeTotalSeconds(timerMode);
+      saveState();
+      syncAllUI();
+    }
+
+    // 清空全部資料
+    async function resetAllProgress() {
+      if (!confirm('確定要清空全部資料（包含上傳的音樂檔、歌單、月曆心情打卡、代辦清單與番茄進度）嗎？')) return;
+      pauseTimer();
+      stopAudioPlayback();
+      await clearAllAudioBlobsFromIDB();
+      state = createEmptyState();
+      timerMode = 'focus';
+      remainingSec = getModeTotalSeconds('focus');
+      selectedCalendarDate = getTodayISO();
+      const now = new Date();
+      calYear = now.getFullYear();
+      calMonth = now.getMonth();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      syncAllUI();
+    }
+
+    // ==================== 頁面切換 ====================
+    function switchView(viewName) {
+      document.getElementById('view-hub').classList.toggle('active', viewName === 'hub');
+      document.getElementById('view-focus').classList.toggle('active', viewName === 'focus');
+      document.getElementById('tab-hub').classList.toggle('active', viewName === 'hub');
+      document.getElementById('tab-focus').classList.toggle('active', viewName === 'focus');
+
+      if (viewName === 'hub') {
+        renderHubTracks();
+        renderTodos();
+        renderCalendar();
+        renderSelectedDayDetail();
+        renderMoods();
+        renderStats();
+      } else {
+        renderFocusTracks();
+        renderFocusGoal();
+        updateNowPlayingUI();
+      }
+    }
+
+    // ==================== 統計與日期 ====================
+    function renderStats() {
+      const now = new Date();
+      const dateStr = `${now.getMonth() + 1}/${now.getDate()}`;
+      document.getElementById('today-date-label').textContent = dateStr;
+      document.getElementById('stat-pomodoros').textContent = state.completedPomodoros;
+      document.getElementById('focus-session-tag').textContent = `已完成 ${state.completedPomodoros} 輪專注`;
+
+      const doneCount = state.todos.filter(t => t.done).length;
+      document.getElementById('stat-todos').textContent = `${doneCount}/${state.todos.length}`;
+
+      const uniqueMoodDays = new Set(state.moods.map(m => m.date)).size;
+      document.getElementById('stat-moods').textContent = uniqueMoodDays;
+    }
+
+    // ==================== 自訂歌單＋上傳音樂檔管理 ====================
+    async function handleAudioFilesUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      for (const file of files) {
+        const id = 'upload-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        const cleanTitle = file.name.replace(/\.[^/.]+$/, '');
+        const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+
+        try {
+          await saveAudioBlobToIDB(id, file);
+          state.tracks.unshift({
+            id,
+            title: cleanTitle,
+            sourceType: 'uploaded',
+            vibe: 'uploaded',
+            note: `本機音樂檔（${sizeMB} MB）`
+          });
+          if (!state.selectedTrackId) {
+            state.selectedTrackId = id;
+          }
+        } catch (err) {
+          console.error('儲存音檔失敗：', err);
+          alert(`「${file.name}」儲存失敗，請確認瀏覽器儲存空間是否足夠。`);
+        }
+      }
+
+      event.target.value = '';
+      saveState();
+      renderHubTracks();
+      renderFocusTracks();
+      updateNowPlayingUI();
+    }
+
+    function saveTrack(e) {
+      e.preventDefault();
+      const idInput = document.getElementById('editing-track-id').value;
+      const title = document.getElementById('track-title').value.trim();
+      const vibe = document.getElementById('track-vibe').value;
+      const note = document.getElementById('track-note').value.trim() || '自訂專注曲目';
+      if (!title) return;
+
+      if (idInput) {
+        const idx = state.tracks.findIndex(t => t.id === idInput);
+        if (idx !== -1) {
+          const isUploaded = state.tracks[idx].sourceType === 'uploaded';
+          state.tracks[idx] = {
+            ...state.tracks[idx],
+            title,
+            vibe: isUploaded ? 'uploaded' : vibe,
+            note
+          };
+        }
+      } else {
+        const newTrack = {
+          id: 'track-' + Date.now(),
+          title,
+          sourceType: 'synth',
+          vibe,
+          note
+        };
+        state.tracks.unshift(newTrack);
+        if (!state.selectedTrackId) {
+          state.selectedTrackId = newTrack.id;
+        }
+      }
+
+      saveState();
+      resetTrackForm();
+      renderHubTracks();
+      renderFocusTracks();
+      updateNowPlayingUI();
+    }
+
+    function editTrack(id) {
+      const track = state.tracks.find(t => t.id === id);
+      if (!track) return;
+      document.getElementById('editing-track-id').value = track.id;
+      document.getElementById('track-title').value = track.title;
+      const vibeSelect = document.getElementById('track-vibe');
+      if (track.sourceType === 'uploaded') {
+        vibeSelect.disabled = true;
+      } else {
+        vibeSelect.disabled = false;
+        vibeSelect.value = track.vibe;
+      }
+      document.getElementById('track-note').value = track.note || '';
+      document.getElementById('track-submit-btn').textContent = '儲存修改';
+      document.getElementById('track-cancel-btn').classList.remove('hidden');
+    }
+
+    function resetTrackForm() {
+      document.getElementById('editing-track-id').value = '';
+      document.getElementById('track-title').value = '';
+      document.getElementById('track-note').value = '';
+      const vibeSelect = document.getElementById('track-vibe');
+      vibeSelect.disabled = false;
+      vibeSelect.value = 'rain';
+      document.getElementById('track-submit-btn').textContent = '＋ 新增音景曲目';
+      document.getElementById('track-cancel-btn').classList.add('hidden');
+    }
+
+    async function deleteTrack(id) {
+      const target = state.tracks.find(t => t.id === id);
+      if (target && target.sourceType === 'uploaded') {
+        await deleteAudioBlobFromIDB(id);
+      }
+      state.tracks = state.tracks.filter(t => t.id !== id);
+      if (state.selectedTrackId === id) {
+        state.selectedTrackId = state.tracks[0]?.id || null;
+        stopAudioPlayback();
+      }
+      saveState();
+      renderHubTracks();
+      renderFocusTracks();
+      updateNowPlayingUI();
+    }
+
+    function selectTrack(id, autoPlay = false) {
+      state.selectedTrackId = id;
+      saveState();
+      renderFocusTracks();
+      updateNowPlayingUI();
+      if (autoPlay) {
+        startAudioPlayback();
+      }
+    }
+
+    function renderHubTracks() {
+      const list = document.getElementById('hub-track-list');
+      document.getElementById('playlist-count').textContent = `${state.tracks.length} 首`;
+
+      if (!state.tracks.length) {
+        list.innerHTML = '<div class="empty-box">目前歌單為空，你可以直接上傳 MP3/WAV 音樂檔，或在上方新增自訂音景。</div>';
+        return;
+      }
+
+      list.innerHTML = state.tracks.map(track => `
+        <div class="item-row ${track.id === state.selectedTrackId ? 'active-track' : ''}">
+          <div class="item-meta">
+            <div class="item-title">${escapeHtml(track.title)} ${track.id === state.selectedTrackId ? '<span class="pill">專注頁已選</span>' : ''}</div>
+            <div class="item-sub">${VIBE_LABELS[track.vibe] || track.vibe}・${escapeHtml(track.note || '')}</div>
+          </div>
+          <div class="item-actions">
+            <button type="button" class="btn btn-sm" onclick="editTrack('${track.id}')">編輯</button>
+            <button type="button" class="btn btn-sm" onclick="deleteTrack('${track.id}')">刪除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderFocusTracks() {
+      const list = document.getElementById('focus-track-list');
+      if (!state.tracks.length) {
+        list.innerHTML = '<div class="empty-box">還沒有自訂歌單喔！請先回到主頁上傳音樂或新增曲目。</div>';
+        return;
+      }
+
+      list.innerHTML = state.tracks.map(track => {
+        const active = track.id === state.selectedTrackId;
+        return `
+          <div class="item-row clickable-row ${active ? 'active-track' : ''}" onclick="selectTrack('${track.id}', true)">
+            <div class="item-meta">
+              <div class="item-title">${escapeHtml(track.title)}</div>
+              <div class="item-sub">${VIBE_LABELS[track.vibe] || track.vibe}・${escapeHtml(track.note || '')}</div>
+            </div>
+            <button type="button" class="btn btn-sm ${active && isPlayingAudio ? 'btn-primary' : ''}">
+              ${active && isPlayingAudio ? '播放中' : (active ? '已選取' : '選聽')}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateNowPlayingUI() {
+      const track = state.tracks.find(t => t.id === state.selectedTrackId);
+      const label = document.getElementById('now-playing-label');
+      const eq = document.getElementById('eq-bars');
+      if (track) {
+        label.textContent = `${track.title}（${VIBE_LABELS[track.vibe] || track.vibe}）`;
+      } else {
+        label.textContent = state.tracks.length ? '尚未選擇曲目' : '尚無自訂曲目';
+      }
+      eq.classList.toggle('playing', isPlayingAudio);
+      document.getElementById('audio-toggle-btn').textContent = isPlayingAudio ? '暫停音樂' : '播放音樂';
+    }
+
+    // ==================== 音訊播放控制 ====================
+    function changeAudioVolume(val) {
+      const vol = Math.max(0, Math.min(1, Number(val)));
+      state.volume = vol;
+      uploadedAudioEl.volume = vol;
+      saveState();
+    }
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSoftTone(freq, duration = 0.9, type = 'sine', baseGain = 0.05) {
+      if (!audioCtx) return;
+      const gainPeak = Math.max(0.0005, baseGain * (state.volume ?? 0.7));
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainPeak, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.05);
+    }
+
+    function stopAllAudioEngines() {
+      if (ambientTimer) {
+        clearInterval(ambientTimer);
+        ambientTimer = null;
+      }
+      uploadedAudioEl.pause();
+    }
+
+    async function startAudioPlayback() {
+      const track = state.tracks.find(t => t.id === state.selectedTrackId) || state.tracks[0];
+      if (!track) {
+        alert('請先在主頁上傳音樂或新增一首曲目，再來播放喔！');
+        return;
+      }
+      state.selectedTrackId = track.id;
+      saveState();
+
+      stopAllAudioEngines();
+
+      if (track.sourceType === 'uploaded') {
+        try {
+          const blob = await getAudioBlobFromIDB(track.id);
+          if (!blob) {
+            alert('找不到這首上傳的音檔資料，請重新上傳一次。');
+            isPlayingAudio = false;
+            updateNowPlayingUI();
+            return;
+          }
+          if (currentObjectUrl) {
+            URL.revokeObjectURL(currentObjectUrl);
+          }
+          currentObjectUrl = URL.createObjectURL(blob);
+          uploadedAudioEl.src = currentObjectUrl;
+          uploadedAudioEl.volume = state.volume ?? 0.7;
+          await uploadedAudioEl.play();
+          isPlayingAudio = true;
+        } catch (err) {
+          console.error('播放上傳音檔失敗：', err);
+          isPlayingAudio = false;
+          alert('瀏覽器暫時無法播放此音檔，請再點一次「播放音樂」試試看。');
+        }
+      } else {
+        ensureAudioContext();
+        isPlayingAudio = true;
+        const vibe = track.vibe || 'lofi';
+        const chords = {
+          lofi: [261.63, 329.63, 392.0, 493.88, 293.66, 349.23, 440.0],
+          rain: [220.0, 277.18, 329.63, 440.0, 246.94],
+          forest: [196.0, 293.66, 392.0, 493.88, 329.63],
+          chime: [523.25, 659.25, 783.99, 587.33]
+        };
+
+        const notes = chords[vibe] || chords.lofi;
+        let step = 0;
+        const triggerStep = () => {
+          if (!isPlayingAudio) return;
+          const note = notes[step % notes.length];
+          playSoftTone(note, vibe === 'chime' ? 0.65 : 1.5, vibe === 'lofi' ? 'triangle' : 'sine', 0.05);
+          step++;
+        };
+
+        triggerStep();
+        const intervalMs = vibe === 'chime' ? 1400 : 2100;
+        ambientTimer = setInterval(triggerStep, intervalMs);
+      }
+
+      updateNowPlayingUI();
+      renderFocusTracks();
+    }
+
+    function stopAudioPlayback() {
+      isPlayingAudio = false;
+      stopAllAudioEngines();
+      updateNowPlayingUI();
+      renderFocusTracks();
+    }
+
+    function toggleAudioPlayback() {
+      if (isPlayingAudio) {
+        stopAudioPlayback();
+      } else {
+        startAudioPlayback();
+      }
+    }
+
+    function playCompletionChime() {
+      try {
+        ensureAudioContext();
+        playSoftTone(523.25, 0.35, 'triangle', 0.08);
+        setTimeout(() => playSoftTone(659.25, 0.35, 'triangle', 0.08), 180);
+        setTimeout(() => playSoftTone(783.99, 0.7, 'triangle', 0.09), 360);
+      } catch (e) {
+        // 忽略音效限制
+      }
+    }
+
+    // ==================== 心情打卡（多表情＋自訂輸入＋月曆） ====================
+    document.getElementById('mood-picker').addEventListener('click', (e) => {
+      const btn = e.target.closest('.mood-chip');
+      if (!btn) return;
+      document.querySelectorAll('.mood-chip').forEach(el => el.classList.remove('selected'));
+      btn.classList.add('selected');
+      document.getElementById('mood-custom-emoji').value = btn.dataset.emoji || '😊';
+      document.getElementById('mood-custom-label').value = btn.dataset.label || '';
+    });
+
+    function changeCalendarMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) {
+        calMonth = 11;
+        calYear--;
+      } else if (calMonth > 11) {
+        calMonth = 0;
+        calYear++;
+      }
+      renderCalendar();
+    }
+
+    function selectCalendarDate(dateStr) {
+      selectedCalendarDate = dateStr;
+      document.getElementById('mood-date').value = dateStr;
+      renderCalendar();
+      renderSelectedDayDetail();
+    }
+
+    function getMoodsByDate(dateStr) {
+      return state.moods.filter(m => m.date === dateStr);
+    }
+
+    function renderCalendar() {
+      const labelEl = document.getElementById('calendar-month-label');
+      const daysEl = document.getElementById('calendar-days');
+      labelEl.textContent = `${calYear} 年 ${calMonth + 1} 月`;
+
+      const firstDayOfWeek = new Date(calYear, calMonth, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const todayStr = getTodayISO();
+
+      const cells = [];
+      for (let i = 0; i < firstDayOfWeek; i++) {
+        cells.push('<div class="cal-day empty"></div>');
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const mm = String(calMonth + 1).padStart(2, '0');
+        const dd = String(d).padStart(2, '0');
+        const dateStr = `${calYear}-${mm}-${dd}`;
+        const dayMoods = getMoodsByDate(dateStr);
+        const latestMood = dayMoods[0];
+        const emoji = latestMood
+          ? (latestMood.emoji || latestMood.mood.split(' ')[0] || '😊')
+          : '';
+
+        const classes = ['cal-day'];
+        if (dayMoods.length) classes.push('has-mood');
+        if (dateStr === todayStr) classes.push('today');
+        if (dateStr === selectedCalendarDate) classes.push('selected-date');
+
+        cells.push(`
+          <button type="button" class="${classes.join(' ')}" onclick="selectCalendarDate('${dateStr}')">
+            <span class="cal-num">${d}</span>
+            <span class="cal-emoji">${escapeHtml(emoji || '·')}</span>
+          </button>
+        `);
+      }
+
+      daysEl.innerHTML = cells.join('');
+    }
+
+    function renderSelectedDayDetail() {
+      const box = document.getElementById('selected-day-detail');
+      const dayMoods = getMoodsByDate(selectedCalendarDate);
+      if (!dayMoods.length) {
+        box.innerHTML = `<strong>${selectedCalendarDate}</strong>：這天尚未打卡，選擇或輸入你的心情後按「儲存打卡」即可記錄。`;
+        return;
+      }
+      const summary = dayMoods.map(m => `${escapeHtml(m.mood)}${m.note ? `（${escapeHtml(m.note)}）` : ''}`).join('、');
+      box.innerHTML = `<strong>${selectedCalendarDate}</strong> 打卡紀錄：${summary}`;
+    }
+
+    function addMoodCheckin() {
+      const dateInput = document.getElementById('mood-date');
+      const emojiInput = document.getElementById('mood-custom-emoji');
+      const labelInput = document.getElementById('mood-custom-label');
+      const noteInput = document.getElementById('mood-note');
+
+      const dateStr = dateInput.value || selectedCalendarDate || getTodayISO();
+      const emoji = emojiInput.value.trim() || '😊';
+      const customLabel = labelInput.value.trim() || '今日心情';
+      const note = noteInput.value.trim();
+
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      state.moods.unshift({
+        id: 'mood-' + Date.now(),
+        date: dateStr,
+        time: timeStr,
+        emoji,
+        label: customLabel,
+        mood: `${emoji} ${customLabel}`,
+        note
+      });
+
+      selectedCalendarDate = dateStr;
+      const [y, m] = dateStr.split('-').map(Number);
+      if (y && m) {
+        calYear = y;
+        calMonth = m - 1;
+      }
+
+      noteInput.value = '';
+      saveState();
+      renderCalendar();
+      renderSelectedDayDetail();
+      renderMoods();
+    }
+
+    function deleteMood(id) {
+      state.moods = state.moods.filter(m => m.id !== id);
+      saveState();
+      renderCalendar();
+      renderSelectedDayDetail();
+      renderMoods();
+    }
+
+    function renderMoods() {
+      const list = document.getElementById('mood-history');
+      if (!state.moods.length) {
+        list.innerHTML = '<div class="empty-box">月曆上還沒有心情打卡，選一個表情或自己輸入心情完成第一次打卡吧！</div>';
+        return;
+      }
+
+      list.innerHTML = state.moods.map(m => `
+        <div class="item-row">
+          <div class="item-meta">
+            <div class="item-title">${escapeHtml(m.mood)} <span class="item-sub">・${escapeHtml(m.date)} ${escapeHtml(m.time || '')}</span></div>
+            ${m.note ? `<div class="item-sub">${escapeHtml(m.note)}</div>` : ''}
+          </div>
+          <div class="item-actions">
+            <button type="button" class="btn btn-sm" onclick="deleteMood('${m.id}')">刪除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== 代辦清單 ====================
+    function addTodo() {
+      const input = document.getElementById('todo-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const newTodo = { id: 'todo-' + Date.now(), text, done: false };
+      state.todos.unshift(newTodo);
+      if (!state.activeGoalId) {
+        state.activeGoalId = newTodo.id;
+      }
+      input.value = '';
+      saveState();
+      renderTodos();
+      renderFocusGoal();
+    }
+
+    function toggleTodo(id) {
+      const todo = state.todos.find(t => t.id === id);
+      if (!todo) return;
+      todo.done = !todo.done;
+      saveState();
+      renderTodos();
+    }
+
+    function setActiveGoal(id) {
+      state.activeGoalId = id;
+      saveState();
+      renderTodos();
+      renderFocusGoal();
+    }
+
+    function deleteTodo(id) {
+      state.todos = state.todos.filter(t => t.id !== id);
+      if (state.activeGoalId === id) {
+        state.activeGoalId = state.todos[0]?.id || null;
+      }
+      saveState();
+      renderTodos();
+      renderFocusGoal();
+    }
+
+    function renderTodos() {
+      const list = document.getElementById('hub-todo-list');
+      const activeGoal = state.todos.find(t => t.id === state.activeGoalId);
+      document.getElementById('active-goal-badge').textContent = activeGoal
+        ? `目前目標：${activeGoal.text}`
+        : '目前目標：尚未指定';
+
+      if (!state.todos.length) {
+        list.innerHTML = '<div class="empty-box">代辦清單目前是空的，在上方輸入任務後按「＋ 加入代辦」即可開始。</div>';
+        return;
+      }
+
+      list.innerHTML = state.todos.map(todo => {
+        const isGoal = todo.id === state.activeGoalId;
+        return `
+          <div class="item-row todo-item ${todo.done ? 'done' : ''} ${isGoal ? 'active-track' : ''}">
+            <div class="todo-left">
+              <input type="checkbox" ${todo.done ? 'checked' : ''} onchange="toggleTodo('${todo.id}')" />
+              <div class="item-meta">
+                <div class="item-title">${escapeHtml(todo.text)}</div>
+                ${isGoal ? '<div class="item-sub">🎯 目前指定的專注目標</div>' : ''}
+              </div>
+            </div>
+            <div class="item-actions">
+              <button type="button" class="btn btn-sm ${isGoal ? 'btn-sage' : ''}" onclick="setActiveGoal('${todo.id}')">${isGoal ? '目標中' : '設為目標'}</button>
+              <button type="button" class="btn btn-sm" onclick="deleteTodo('${todo.id}')">刪除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderFocusGoal() {
+      const goal = state.todos.find(t => t.id === state.activeGoalId);
+      const box = document.getElementById('focus-goal-display');
+      if (goal) {
+        box.innerHTML = `🎯 目前專注目標：<strong>${escapeHtml(goal.text)}</strong>`;
+      } else {
+        box.innerHTML = `🎯 目前專注目標：<strong>尚未指定任務</strong>（可在主頁新增代辦並點選「設為目標」）`;
+      }
+    }
+
+    // ==================== 番茄鐘計時器（支援自訂專注/休息分鐘數） ====================
+    function getModeTotalSeconds(mode) {
+      const mins = state.durations?.[mode] || DEFAULT_DURATIONS[mode] || 25;
+      return mins * 60;
+    }
+
+    function applyCustomMinutes() {
+      const input = document.getElementById('custom-minutes-input');
+      const mins = Math.max(1, Math.min(180, Math.floor(Number(input.value) || 25)));
+      input.value = mins;
+      pauseTimer();
+      state.durations[timerMode] = mins;
+      remainingSec = mins * 60;
+      applyModeButtonsUI();
+      updateTimerDisplay();
+      saveState();
+    }
+
+    function setQuickMinutes(mins) {
+      document.getElementById('custom-minutes-input').value = mins;
+      applyCustomMinutes();
+    }
+
+    function applyModeButtonsUI() {
+      document.getElementById('mode-focus').textContent = `專注 ${state.durations.focus} 分`;
+      document.getElementById('mode-short').textContent = `短休 ${state.durations.short} 分`;
+      document.getElementById('mode-long').textContent = `長休 ${state.durations.long} 分`;
+
+      document.getElementById('mode-focus').classList.toggle('active', timerMode === 'focus');
+      document.getElementById('mode-short').classList.toggle('active', timerMode === 'short');
+      document.getElementById('mode-long').classList.toggle('active', timerMode === 'long');
+
+      document.getElementById('custom-minutes-input').value = state.durations[timerMode];
+
+      const labelMap = {
+        focus: '專注模式',
+        short: '短休模式',
+        long: '長休模式'
+      };
+      document.getElementById('phase-label').textContent = labelMap[timerMode];
+      document.getElementById('start-pause-btn').textContent = timerMode === 'focus' ? '▶ 開始專注' : '▶ 開始計時';
+    }
+
+    function setTimerMode(mode) {
+      pauseTimer();
+      timerMode = mode;
+      remainingSec = getModeTotalSeconds(mode);
+      applyModeButtonsUI();
+      updateTimerDisplay();
+      saveState();
+    }
+
+    function toggleTimer() {
+      if (isRunning) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    }
+
+    function startTimer() {
+      if (isRunning) return;
+      if (remainingSec <= 0) {
+        remainingSec = getModeTotalSeconds(timerMode);
+      }
+      isRunning = true;
+      document.getElementById('start-pause-btn').textContent = '⏸ 暫停';
+
+      timerInterval = setInterval(() => {
+        remainingSec--;
+        updateTimerDisplay();
+        if (remainingSec % 5 === 0) {
+          saveState();
+        }
+        if (remainingSec <= 0) {
+          completeTimerSession();
+        }
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      isRunning = false;
+      clearInterval(timerInterval);
+      timerInterval = null;
+      document.getElementById('start-pause-btn').textContent = timerMode === 'focus' ? '▶ 開始專注' : '▶ 開始計時';
+      saveState();
+    }
+
+    function resetTimer() {
+      pauseTimer();
+      remainingSec = getModeTotalSeconds(timerMode);
+      updateTimerDisplay();
+      saveState();
+    }
+
+    function quickTestComplete() {
+      pauseTimer();
+      remainingSec = 5;
+      updateTimerDisplay();
+      startTimer();
+    }
+
+    function completeTimerSession() {
+      pauseTimer();
+      if (timerMode === 'focus') {
+        state.completedPomodoros += 1;
+      }
+      remainingSec = getModeTotalSeconds(timerMode);
+      saveState();
+      playCompletionChime();
+      openEncourageModal();
+      updateTimerDisplay();
+    }
+
+    function updateTimerDisplay() {
+      const total = Math.max(remainingSec, getModeTotalSeconds(timerMode));
+      const mins = String(Math.floor(remainingSec / 60)).padStart(2, '0');
+      const secs = String(remainingSec % 60).padStart(2, '0');
+      document.getElementById('time-display').textContent = `${mins}:${secs}`;
+
+      const circumference = 2 * Math.PI * 96;
+      const ratio = Math.max(0, Math.min(1, remainingSec / total));
+      const circle = document.getElementById('ring-progress');
+      circle.style.strokeDasharray = circumference;
+      circle.style.strokeDashoffset = circumference * (1 - ratio);
+    }
+
+    // ==================== 鼓勵小卡彈窗 ====================
+    function openEncourageModal() {
+      shuffleEncourageQuote();
+      const goal = state.todos.find(t => t.id === state.activeGoalId);
+      const latestMood = state.moods[0];
+      const track = state.tracks.find(t => t.id === state.selectedTrackId);
+
+      const parts = [
+        `累計完成：${state.completedPomodoros} 顆番茄`,
+        goal ? `專注任務：${goal.text}` : null,
+        latestMood ? `最近心情：${latestMood.mood}` : null,
+        track ? `陪伴歌單：${track.title}` : null
+      ].filter(Boolean);
+
+      document.getElementById('encourage-meta').textContent = parts.join(' ｜ ');
+      document.getElementById('encourage-modal').classList.add('open');
+    }
+
+    function shuffleEncourageQuote() {
+      const idx = Math.floor(Math.random() * ENCOURAGE_QUOTES.length);
+      document.getElementById('encourage-quote').textContent = ENCOURAGE_QUOTES[idx];
+    }
+
+    function closeEncourageModal() {
+      document.getElementById('encourage-modal').classList.remove('open');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==================== 初始化 ====================
+    function syncAllUI() {
+      document.getElementById('mood-date').value = selectedCalendarDate;
+      const vol = typeof state.volume === 'number' ? state.volume : 0.7;
+      document.getElementById('volume-slider').value = vol;
+      uploadedAudioEl.volume = vol;
+
+      applyModeButtonsUI();
+      updateTimerDisplay();
+      renderStats();
+      renderHubTracks();
+      renderFocusTracks();
+      renderTodos();
+      renderFocusGoal();
+      renderCalendar();
+      renderSelectedDayDetail();
+      renderMoods();
+      updateNowPlayingUI();
+    }
+
+    syncAllUI();
+  </script>
+</body>
+</html>
